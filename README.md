@@ -8,6 +8,7 @@ Raycast extension for browsing the Warframe database and live world state via [a
 - **Search Market** — Search the warframe.market tradable catalog, view top online buy/sell orders, and open listings
 - **Fissures** — Active Void Fissures with Steel Path filtering
 - **World State** — Sortie, Archon Hunt, invasions, and Cetus / Vallis / Cambion cycles
+- **Unlock Path** — Search quests and gated content, open an ordered checklist, and save completion progress locally (shared across destinations; stamped with the Warframe update the graph was verified against)
 
 ## Setup
 
