@@ -9,6 +9,8 @@ export interface MarketItem {
   /** Same warframestat.us CDN image filename used by Search Items. */
   imageName?: string;
   vaulted?: boolean;
+  ducats?: number;
+  maxRank?: number;
   /** Best-effort category label derived from tags (Search Items–style subtitle). */
   category?: string;
   /** Best-effort type label derived from tags (Search Items–style subtitle). */

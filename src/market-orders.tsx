@@ -5,6 +5,7 @@ import { itemImageSource } from "./lib/images";
 import {
   fetchMarketTopOrders,
   formatOrderStatus,
+  marketItemAccessories,
   marketItemSubtitle,
   marketItemUrl,
   marketWhisperMessage,
@@ -95,8 +96,7 @@ export function MarketOrders({ item }: { item: MarketItem }) {
             accessories={[
               ...(typeof lowestSell === "number" ? [{ tag: { value: `Sell ${lowestSell}p`, color: "#C9A227" } }] : []),
               ...(typeof highestBuy === "number" ? [{ tag: { value: `Buy ${highestBuy}p`, color: "#4EA8DE" } }] : []),
-              ...(item.vaulted ? [{ tag: { value: "Vaulted", color: "#9B59B6" } }] : []),
-              { tag: { value: "Tradable", color: "#4EA8DE" } },
+              ...marketItemAccessories(item),
             ]}
             actions={
               <ActionPanel>

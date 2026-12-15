@@ -21,6 +21,8 @@ interface MarketApiItem {
   gameRef?: string;
   tags?: string[];
   vaulted?: boolean;
+  ducats?: number;
+  maxRank?: number;
   i18n?: Record<string, MarketItemI18n>;
 }
 
@@ -107,6 +109,15 @@ export function marketItemSubtitle(item: Pick<MarketItem, "category" | "type" | 
   const category = item.category ?? marketItemMetaFromTags(item.tags).category;
   const type = item.type ?? marketItemMetaFromTags(item.tags).type;
   return [category, type].filter(Boolean).join(" · ");
+}
+
+/** List accessories for market rows — same style as Search Items (text + optional Vaulted tag). */
+export function marketItemAccessories(item: Pick<MarketItem, "ducats" | "maxRank" | "vaulted">) {
+  return [
+    ...(typeof item.ducats === "number" ? [{ text: `${item.ducats} ducats` }] : []),
+    ...(typeof item.maxRank === "number" ? [{ text: `Max R${item.maxRank}` }] : []),
+    ...(item.vaulted ? [{ tag: { value: "Vaulted", color: "#9B59B6" } }] : []),
+  ];
 }
 
 export function slugifyMarketName(name: string): string {
@@ -233,6 +244,8 @@ async function fetchMarketCatalog(): Promise<MarketItem[]> {
         name,
         imageName: resolveImageName({ gameRef, name }, imageIndex),
         vaulted: item.vaulted,
+        ducats: typeof item.ducats === "number" ? item.ducats : undefined,
+        maxRank: typeof item.maxRank === "number" ? item.maxRank : undefined,
         category: meta.category,
         type: meta.type,
       } satisfies MarketItem;

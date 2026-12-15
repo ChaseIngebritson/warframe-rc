@@ -2,7 +2,7 @@ import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
 import { cdnImageUrl, itemImageSource } from "./lib/images";
-import { marketItemSubtitle, marketItemUrl, searchMarketItems } from "./lib/market";
+import { marketItemAccessories, marketItemSubtitle, marketItemUrl, searchMarketItems } from "./lib/market";
 import { MarketOrders } from "./market-orders";
 import type { MarketItem } from "./types";
 
@@ -15,10 +15,7 @@ function MarketListItem({ item }: { item: MarketItem }) {
       title={item.name}
       subtitle={marketItemSubtitle(item)}
       icon={itemImageSource(item)}
-      accessories={[
-        ...(item.vaulted ? [{ tag: { value: "Vaulted", color: "#9B59B6" } }] : []),
-        { tag: { value: "Tradable", color: "#4EA8DE" } },
-      ]}
+      accessories={marketItemAccessories(item)}
       actions={
         <ActionPanel>
           <Action.Push title="Show Orders" icon={Icon.List} target={<MarketOrders item={item} />} />
