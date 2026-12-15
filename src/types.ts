@@ -1,5 +1,49 @@
 export type Platform = "pc" | "ps4" | "xb1" | "swi";
 
+export interface MarketItem {
+  id: string;
+  slug: string;
+  gameRef: string;
+  tags: string[];
+  name: string;
+  /** Same warframestat.us CDN image filename used by Search Items. */
+  imageName?: string;
+  vaulted?: boolean;
+  /** Best-effort category label derived from tags (Search Items–style subtitle). */
+  category?: string;
+  /** Best-effort type label derived from tags (Search Items–style subtitle). */
+  type?: string;
+}
+
+export type MarketOrderType = "buy" | "sell";
+
+export interface MarketOrderUser {
+  id: string;
+  ingameName: string;
+  slug?: string;
+  reputation?: number;
+  platform?: string;
+  status?: string;
+  lastSeen?: string;
+}
+
+export interface MarketOrder {
+  id: string;
+  type: MarketOrderType;
+  platinum: number;
+  quantity: number;
+  perTrade?: number;
+  rank?: number;
+  charges?: number;
+  subtype?: string;
+  user: MarketOrderUser;
+}
+
+export interface MarketTopOrders {
+  sell: MarketOrder[];
+  buy: MarketOrder[];
+}
+
 export interface ItemDrop {
   location?: string;
   type?: string;
@@ -16,6 +60,31 @@ export interface ItemComponent {
   drops?: ItemDrop[];
 }
 
+export type RelicRefinement = "Intact" | "Exceptional" | "Flawless" | "Radiant";
+
+export interface RelicRewardItem {
+  name: string;
+  uniqueName?: string;
+  warframeMarket?: {
+    id: string;
+    urlName: string;
+  };
+}
+
+export interface RelicReward {
+  chance: number;
+  rarity?: string;
+  item: RelicRewardItem;
+}
+
+/** One reward across refinements after collapsing Intact/Exceptional/Flawless/Radiant. */
+export interface RelicRewardRow {
+  name: string;
+  uniqueName?: string;
+  rarity?: string;
+  chances: Partial<Record<RelicRefinement, number>>;
+}
+
 export interface WarframeItem {
   uniqueName: string;
   name: string;
@@ -29,10 +98,25 @@ export interface WarframeItem {
   armor?: number;
   power?: number;
   damage?: number;
+  /** Platinum cost in the in-game Market, when sold there. */
+  marketCost?: number;
+  /** Credit cost to buy the blueprint. */
+  bpCost?: number | "";
+  /** Standing cost to buy the blueprint (syndicate / faction shops). */
+  bpStanding?: number;
+  buildPrice?: number;
+  ducats?: number;
   wikiaUrl?: string;
   imageName?: string;
   components?: ItemComponent[];
   drops?: ItemDrop[];
+  /** Relic drop sources from the API (mirrored into `drops` when collapsed). */
+  locations?: ItemDrop[];
+  /** Raw per-refinement reward table from a single relic variant. */
+  rewards?: RelicReward[];
+  /** Collapsed reward rows with chances for each refinement. */
+  relicRewards?: RelicRewardRow[];
+  vaulted?: boolean;
 }
 
 export interface Fissure {

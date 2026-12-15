@@ -1,5 +1,6 @@
 import type { ItemComponent, ItemDrop, Invasion, WarframeItem } from "../types";
 import { DETAIL_HERO_WIDTH, markdownImage } from "./images";
+import { collapseRelicDropLocations, formatPercent, isRelicItem, relicRewardsMarkdownTable } from "./relics";
 
 export function formatEta(expiry: string | undefined): string {
   if (!expiry) {
@@ -42,6 +43,26 @@ export function titleCase(value: string | undefined): string {
     .join(" ");
 }
 
+export function formatCredits(amount: number): string {
+  return `${amount.toLocaleString()} Credits`;
+}
+
+export function formatPlatinum(amount: number): string {
+  return `${amount.toLocaleString()} Platinum`;
+}
+
+export function formatStanding(amount: number): string {
+  return `${amount.toLocaleString()} Standing`;
+}
+
+export function hasShopAvailability(item: { marketCost?: number; bpCost?: number | ""; bpStanding?: number }): boolean {
+  return (
+    typeof item.marketCost === "number" ||
+    (typeof item.bpCost === "number" && item.bpCost > 0) ||
+    typeof item.bpStanding === "number"
+  );
+}
+
 function formatDrop(drop: ItemDrop): string {
   const chance =
     typeof drop.chance === "number" ? ` (${(drop.chance * (drop.chance <= 1 ? 100 : 1)).toFixed(2)}%)` : "";
@@ -78,6 +99,7 @@ export function itemOverviewMarkdown(item: WarframeItem): string {
   if (item.type) lines.push(`- **Type:** ${item.type}`);
   if (typeof item.masteryReq === "number") lines.push(`- **Mastery Rank:** ${item.masteryReq}`);
   if (typeof item.tradable === "boolean") lines.push(`- **Tradable:** ${item.tradable ? "Yes" : "No"}`);
+  if (typeof item.vaulted === "boolean") lines.push(`- **Vaulted:** ${item.vaulted ? "Yes" : "No"}`);
 
   const hasFrameStats =
     typeof item.health === "number" ||
@@ -97,13 +119,24 @@ export function itemOverviewMarkdown(item: WarframeItem): string {
     lines.push("", "## Damage", `- **Total:** ${item.damage}`);
   }
 
-  if (item.drops?.length) {
+  if (isRelicItem(item) && item.relicRewards?.length) {
+    lines.push("", "## Rewards", "", relicRewardsMarkdownTable(item.relicRewards));
+  } else if (isRelicItem(item) && item.rewards?.length) {
+    lines.push("", "## Rewards");
+    for (const reward of item.rewards) {
+      const rarity = reward.rarity ? ` — ${reward.rarity}` : "";
+      lines.push(`- **${reward.item.name}**${rarity} (${formatPercent(reward.chance)})`);
+    }
+  }
+
+  const dropLocations = collapseRelicDropLocations(item.drops?.length ? item.drops : (item.locations ?? []));
+  if (dropLocations.length) {
     lines.push("", "## Drop locations");
-    for (const drop of item.drops.slice(0, 15)) {
+    for (const drop of dropLocations.slice(0, 15)) {
       lines.push(formatDrop(drop));
     }
-    if (item.drops.length > 15) {
-      lines.push(`- _…and ${item.drops.length - 15} more_`);
+    if (dropLocations.length > 15) {
+      lines.push(`- _…and ${dropLocations.length - 15} more_`);
     }
   }
 
@@ -112,12 +145,13 @@ export function itemOverviewMarkdown(item: WarframeItem): string {
     for (const component of item.components) {
       const count = component.itemCount && component.itemCount > 1 ? ` ×${component.itemCount}` : "";
       lines.push("", `### ${component.name}${count}`);
-      if (component.drops?.length) {
-        for (const drop of component.drops.slice(0, 8)) {
+      const componentDrops = collapseRelicDropLocations(component.drops ?? []);
+      if (componentDrops.length) {
+        for (const drop of componentDrops.slice(0, 8)) {
           lines.push(formatDrop(drop));
         }
-        if (component.drops.length > 8) {
-          lines.push(`- _…and ${component.drops.length - 8} more_`);
+        if (componentDrops.length > 8) {
+          lines.push(`- _…and ${componentDrops.length - 8} more_`);
         }
       } else {
         lines.push("- _No drop locations listed_");
@@ -139,13 +173,14 @@ export function componentMarkdown(component: ItemComponent): string {
     lines.push("", "_No description available._");
   }
 
-  if (component.drops?.length) {
+  const componentDrops = collapseRelicDropLocations(component.drops ?? []);
+  if (componentDrops.length) {
     lines.push("", "## Drop locations");
-    for (const drop of component.drops.slice(0, 20)) {
+    for (const drop of componentDrops.slice(0, 20)) {
       lines.push(formatDrop(drop));
     }
-    if (component.drops.length > 20) {
-      lines.push(`- _…and ${component.drops.length - 20} more_`);
+    if (componentDrops.length > 20) {
+      lines.push(`- _…and ${componentDrops.length - 20} more_`);
     }
   }
 
@@ -157,7 +192,8 @@ export function wikiUrlForItem(item: WarframeItem): string {
     return item.wikiaUrl;
   }
 
-  const slug = encodeURIComponent(item.name.replace(/ /g, "_"));
+  const wikiName = isRelicItem(item) ? `${item.name} Relic` : item.name;
+  const slug = encodeURIComponent(wikiName.replace(/ /g, "_"));
   return `https://wiki.warframe.com/w/${slug}`;
 }
 

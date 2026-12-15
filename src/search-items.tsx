@@ -1,10 +1,26 @@
 import { Action, ActionPanel, Detail, Icon, List } from "@raycast/api";
-import { useFetch } from "@raycast/utils";
+import { useCachedPromise, useFetch } from "@raycast/utils";
 import { useState } from "react";
 import { itemSearchUrl } from "./lib/api";
-import { componentMarkdown, itemOverviewMarkdown, wikiUrlForItem } from "./lib/format";
+import {
+  componentMarkdown,
+  formatCredits,
+  formatPlatinum,
+  formatStanding,
+  hasShopAvailability,
+  itemOverviewMarkdown,
+  wikiUrlForItem,
+} from "./lib/format";
 import { cdnImageUrl, itemImageSource } from "./lib/images";
+import { marketItemFromWarframeItem, marketItemUrl, resolveMarketSlug } from "./lib/market";
+import { collapseRelicDropLocations, collapseRelicVariants, isRelicItem } from "./lib/relics";
+import { MarketOrders } from "./market-orders";
+import { fetchWikiShopInfo } from "./lib/wiki";
 import type { WarframeItem } from "./types";
+
+function isMarketLinkedItem(item: WarframeItem): boolean {
+  return Boolean(item.tradable) && !isRelicItem(item);
+}
 
 function ComponentsBrowser({ item }: { item: WarframeItem }) {
   const wikiUrl = wikiUrlForItem(item);
@@ -19,6 +35,7 @@ function ComponentsBrowser({ item }: { item: WarframeItem }) {
           {components.map((component, index) => {
             const componentImage = cdnImageUrl(component.imageName);
             const countLabel = component.itemCount && component.itemCount > 1 ? `×${component.itemCount}` : undefined;
+            const drops = collapseRelicDropLocations(component.drops ?? []);
 
             return (
               <List.Item
@@ -27,11 +44,6 @@ function ComponentsBrowser({ item }: { item: WarframeItem }) {
                 title={component.name}
                 subtitle={countLabel}
                 icon={itemImageSource(component, Icon.Box)}
-                accessories={
-                  component.drops?.[0]?.location
-                    ? [{ text: component.drops[0].location, tooltip: "Primary drop location" }]
-                    : undefined
-                }
                 detail={
                   <List.Item.Detail
                     markdown={componentMarkdown(component)}
@@ -45,12 +57,7 @@ function ComponentsBrowser({ item }: { item: WarframeItem }) {
                           />
                         ) : null}
                         {countLabel ? <List.Item.Detail.Metadata.Label title="Required" text={countLabel} /> : null}
-                        {component.drops?.length ? (
-                          <List.Item.Detail.Metadata.Label title="Drop sources" text={String(component.drops.length)} />
-                        ) : (
-                          <List.Item.Detail.Metadata.Label title="Drop sources" text="None listed" />
-                        )}
-                        {component.drops?.slice(0, 5).map((drop, dropIndex) => (
+                        {drops.slice(0, 5).map((drop, dropIndex) => (
                           <List.Item.Detail.Metadata.Label
                             key={`${drop.location}-${dropIndex}`}
                             title={dropIndex === 0 ? "Locations" : " "}
@@ -68,10 +75,10 @@ function ComponentsBrowser({ item }: { item: WarframeItem }) {
                 actions={
                   <ActionPanel>
                     <Action.CopyToClipboard title="Copy Component Name" content={component.name} />
-                    {component.drops?.length ? (
+                    {drops.length ? (
                       <Action.CopyToClipboard
                         title="Copy Drop Locations"
-                        content={component.drops
+                        content={drops
                           .map((drop) => drop.location)
                           .filter(Boolean)
                           .join("\n")}
@@ -95,10 +102,29 @@ function ItemDetail({ item }: { item: WarframeItem }) {
   const wikiUrl = wikiUrlForItem(item);
   const imageUrl = cdnImageUrl(item.imageName);
   const hasComponents = (item.components?.length ?? 0) > 0;
+  const apiHasShop = hasShopAvailability(item);
+  const marketEntry = isMarketLinkedItem(item) ? marketItemFromWarframeItem(item) : undefined;
+  const marketSlug = marketEntry?.slug ?? (isMarketLinkedItem(item) ? resolveMarketSlug(item) : undefined);
+  const marketUrl = marketSlug ? marketItemUrl(marketSlug) : undefined;
+
+  const { data: wikiShop, isLoading: isLoadingShop } = useCachedPromise(fetchWikiShopInfo, [item.name], {
+    execute: !apiHasShop && !isRelicItem(item),
+    keepPreviousData: true,
+  });
+
+  const marketCost = typeof item.marketCost === "number" ? item.marketCost : wikiShop?.marketCost;
+  const bpCost = typeof item.bpCost === "number" && item.bpCost > 0 ? item.bpCost : wikiShop?.creditCost;
+  const bpStanding = typeof item.bpStanding === "number" ? item.bpStanding : wikiShop?.standingCost;
+  const showShop =
+    typeof marketCost === "number" ||
+    typeof bpCost === "number" ||
+    typeof bpStanding === "number" ||
+    typeof wikiShop?.bundleCost === "number";
 
   return (
     <Detail
       navigationTitle={item.name}
+      isLoading={isLoadingShop}
       markdown={itemOverviewMarkdown(item)}
       metadata={
         <Detail.Metadata>
@@ -111,21 +137,39 @@ function ItemDetail({ item }: { item: WarframeItem }) {
           {typeof item.tradable === "boolean" ? (
             <Detail.Metadata.Label title="Tradable" text={item.tradable ? "Yes" : "No"} />
           ) : null}
+          {typeof item.vaulted === "boolean" ? (
+            <Detail.Metadata.Label title="Vaulted" text={item.vaulted ? "Yes" : "No"} />
+          ) : null}
           {typeof item.health === "number" ? <Detail.Metadata.Label title="Health" text={String(item.health)} /> : null}
           {typeof item.shield === "number" ? <Detail.Metadata.Label title="Shield" text={String(item.shield)} /> : null}
           {typeof item.armor === "number" ? <Detail.Metadata.Label title="Armor" text={String(item.armor)} /> : null}
           {typeof item.power === "number" ? <Detail.Metadata.Label title="Energy" text={String(item.power)} /> : null}
           {typeof item.damage === "number" ? <Detail.Metadata.Label title="Damage" text={String(item.damage)} /> : null}
           {hasComponents ? <Detail.Metadata.Label title="Components" text={String(item.components!.length)} /> : null}
-          <Detail.Metadata.Label
-            title="Drop sources"
-            text={String(
-              (item.drops?.length ?? 0) +
-                (item.components?.reduce((total, component) => total + (component.drops?.length ?? 0), 0) ?? 0),
-            )}
-          />
+          {showShop ? (
+            <>
+              <Detail.Metadata.Separator />
+              {typeof marketCost === "number" ? (
+                <Detail.Metadata.Label title="Market" text={formatPlatinum(marketCost)} icon={Icon.Store} />
+              ) : null}
+              {typeof bpCost === "number" ? (
+                <Detail.Metadata.Label title="Blueprint" text={formatCredits(bpCost)} icon={Icon.Document} />
+              ) : null}
+              {typeof bpStanding === "number" ? (
+                <Detail.Metadata.Label title="Standing" text={formatStanding(bpStanding)} icon={Icon.Person} />
+              ) : null}
+              {wikiShop?.bundleName && typeof wikiShop.bundleCost === "number" ? (
+                <Detail.Metadata.Label
+                  title="Bundle"
+                  text={`${wikiShop.bundleName} · ${formatPlatinum(wikiShop.bundleCost)}`}
+                  icon={Icon.Box}
+                />
+              ) : null}
+            </>
+          ) : null}
           <Detail.Metadata.Separator />
           <Detail.Metadata.Link title="Wiki" target={wikiUrl} text="Open on Wiki" />
+          {marketUrl ? <Detail.Metadata.Link title="Warframe.market" target={marketUrl} text="Open listings" /> : null}
         </Detail.Metadata>
       }
       actions={
@@ -134,6 +178,10 @@ function ItemDetail({ item }: { item: WarframeItem }) {
             <Action.Push title="Browse Components" icon={Icon.Box} target={<ComponentsBrowser item={item} />} />
           ) : null}
           <Action.OpenInBrowser title="Open Wiki" url={wikiUrl} />
+          {marketEntry ? (
+            <Action.Push title="Show Market Orders" icon={Icon.List} target={<MarketOrders item={marketEntry} />} />
+          ) : null}
+          {marketUrl ? <Action.OpenInBrowser title="Open on Warframe.market" url={marketUrl} /> : null}
           <Action.CopyToClipboard title="Copy Name" content={item.name} />
           <Action.CopyToClipboard title="Copy Unique Name" content={item.uniqueName} />
           {imageUrl ? <Action.OpenInBrowser title="Open Image" url={imageUrl} /> : null}
@@ -156,8 +204,7 @@ export default function Command() {
       return (await response.json()) as WarframeItem[];
     },
   });
-
-  const items = query.length >= 2 ? (data ?? []) : [];
+  const items = query.length >= 2 ? collapseRelicVariants(data ?? []) : [];
 
   return (
     <List
@@ -184,6 +231,9 @@ export default function Command() {
       ) : (
         items.map((item) => {
           const imageUrl = cdnImageUrl(item.imageName);
+          const marketEntry = isMarketLinkedItem(item) ? marketItemFromWarframeItem(item) : undefined;
+          const marketSlug = marketEntry?.slug ?? (isMarketLinkedItem(item) ? resolveMarketSlug(item) : undefined);
+          const marketUrl = marketSlug ? marketItemUrl(marketSlug) : undefined;
 
           return (
             <List.Item
@@ -193,12 +243,24 @@ export default function Command() {
               icon={itemImageSource(item)}
               accessories={[
                 ...(typeof item.masteryReq === "number" ? [{ text: `MR ${item.masteryReq}` }] : []),
-                ...(item.tradable ? [{ tag: { value: "Tradable", color: "#4EA8DE" } }] : []),
+                ...(typeof item.marketCost === "number"
+                  ? [{ tag: { value: `${item.marketCost}p`, color: "#C9A227" } }]
+                  : []),
+                ...(item.vaulted ? [{ tag: { value: "Vaulted", color: "#9B59B6" } }] : []),
+                ...(isMarketLinkedItem(item) ? [{ tag: { value: "Tradable", color: "#4EA8DE" } }] : []),
               ]}
               actions={
                 <ActionPanel>
                   <Action.Push title="Show Details" icon={Icon.Eye} target={<ItemDetail item={item} />} />
+                  {marketEntry ? (
+                    <Action.Push
+                      title="Show Market Orders"
+                      icon={Icon.List}
+                      target={<MarketOrders item={marketEntry} />}
+                    />
+                  ) : null}
                   <Action.OpenInBrowser title="Open Wiki" url={wikiUrlForItem(item)} />
+                  {marketUrl ? <Action.OpenInBrowser title="Open on Warframe.market" url={marketUrl} /> : null}
                   <Action.CopyToClipboard title="Copy Name" content={item.name} />
                   {imageUrl ? <Action.OpenInBrowser title="Open Image" url={imageUrl} /> : null}
                 </ActionPanel>

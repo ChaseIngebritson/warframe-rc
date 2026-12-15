@@ -1,10 +1,11 @@
 # Warframe (`warframe-rc`)
 
-Raycast extension for browsing the Warframe database and live world state via [api.warframestat.us](https://api.warframestat.us).
+Raycast extension for browsing the Warframe database and live world state via [api.warframestat.us](https://api.warframestat.us), plus tradable listings on [warframe.market](https://warframe.market/).
 
 ## Commands
 
-- **Search Items** — Find Warframes, weapons, mods, and more; open a detail view with stats, components, and drops
+- **Search Items** — Find Warframes, weapons, mods, and more; open a detail view with stats, components, and drops. Tradable items link to warframe.market and can show live top orders.
+- **Search Market** — Search the warframe.market tradable catalog, view top online buy/sell orders, and open listings
 - **Fissures** — Active Void Fissures with Steel Path filtering
 - **World State** — Sortie, Archon Hunt, invasions, and Cetus / Vallis / Cambion cycles
 
