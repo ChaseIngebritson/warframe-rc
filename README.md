@@ -1,0 +1,27 @@
+# Warframe (`warframe-rc`)
+
+Raycast extension for browsing the Warframe database and live world state via [api.warframestat.us](https://api.warframestat.us).
+
+## Commands
+
+- **Search Items** — Find Warframes, weapons, mods, and more; open a detail view with stats, components, and drops
+- **Fissures** — Active Void Fissures with Steel Path filtering
+- **World State** — Sortie, Archon Hunt, invasions, and Cetus / Vallis / Cambion cycles
+
+## Setup
+
+```bash
+npm install
+npm run dev
+```
+
+Then open Raycast and run any of the commands above. Set your game platform under the extension preferences (default: PC).
+
+Before publishing to the Raycast Store, set `"author"` in `package.json` to your [Raycast Store username](https://www.raycast.com/store).
+
+## Build
+
+```bash
+npm run build
+npm run lint
+```
