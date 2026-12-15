@@ -215,7 +215,12 @@ const BLUEPRINT_COMPONENT_SUFFIXES = [
 
 /** Strip a trailing " Blueprint" for display (keeps component names like Neuroptics). */
 export function marketDisplayName(name: string): string {
-  return name.trim().replace(/\s+blueprint$/i, "").trim() || name;
+  return (
+    name
+      .trim()
+      .replace(/\s+blueprint$/i, "")
+      .trim() || name
+  );
 }
 
 /**
