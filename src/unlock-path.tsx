@@ -116,14 +116,13 @@ function UnlockPathChecklist({
   const path = useMemo(() => resolveUnlockPath(node.id), [node.id]);
   const stepIds = useMemo(() => path.map((step) => step.id), [path]);
   const wikiTitles = useMemo(
-    () =>
-      [
-        ...new Set(
-          path
-            .filter((step) => step.kind !== "gate")
-            .flatMap((step) => [step.wikiSlug, step.name].filter((value): value is string => Boolean(value))),
-        ),
-      ],
+    () => [
+      ...new Set(
+        path
+          .filter((step) => step.kind !== "gate")
+          .flatMap((step) => [step.wikiSlug, step.name].filter((value): value is string => Boolean(value))),
+      ),
+    ],
     [path],
   );
   const { data: wikiImages, isLoading: isLoadingImages } = useCachedPromise(fetchWikiPageThumbnails, [wikiTitles], {
@@ -141,9 +140,7 @@ function UnlockPathChecklist({
       }
       counts.set(url, (counts.get(url) ?? 0) + 1);
     }
-    return new Set(
-      [...counts.entries()].filter(([, count]) => count > 1).map(([url]) => url),
-    );
+    return new Set([...counts.entries()].filter(([, count]) => count > 1).map(([url]) => url));
   }, [path, wikiImages]);
   const done = countCompletedSteps(progress, stepIds);
   const total = path.length;

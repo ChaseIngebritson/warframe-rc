@@ -37,11 +37,7 @@ function wikiPageTitle(itemName: string): string {
 }
 
 function normalizeWikiLookupKey(value: string): string {
-  return value
-    .trim()
-    .replace(/_/g, " ")
-    .replace(/\s+/g, " ")
-    .toLowerCase();
+  return value.trim().replace(/_/g, " ").replace(/\s+/g, " ").toLowerCase();
 }
 
 function chunkTitles<T>(values: T[], size: number): T[][] {
@@ -96,9 +92,7 @@ export function parseWikiShopInfo(wikitext: string): WikiShopInfo {
 
 export async function fetchWikiShopInfo(itemName: string): Promise<WikiShopInfo | null> {
   const title = wikiPageTitle(itemName);
-  const url =
-    `${WIKI_API}?action=parse&page=${encodeURIComponent(title)}` +
-    `&prop=wikitext&format=json&redirects=1`;
+  const url = `${WIKI_API}?action=parse&page=${encodeURIComponent(title)}` + `&prop=wikitext&format=json&redirects=1`;
 
   const response = await fetch(url, {
     headers: { Accept: "application/json" },
@@ -130,17 +124,8 @@ export async function fetchWikiShopInfo(itemName: string): Promise<WikiShopInfo 
  * Batch-fetch page thumbnails from the Warframe Wiki (MediaWiki pageimages).
  * Returns a lookup keyed by normalized title / slug variants for flexible matching.
  */
-export async function fetchWikiPageThumbnails(
-  titles: string[],
-  thumbSize = 240,
-): Promise<Record<string, string>> {
-  const unique = [
-    ...new Set(
-      titles
-        .map((title) => title.trim())
-        .filter((title) => title.length > 0),
-    ),
-  ];
+export async function fetchWikiPageThumbnails(titles: string[], thumbSize = 240): Promise<Record<string, string>> {
+  const unique = [...new Set(titles.map((title) => title.trim()).filter((title) => title.length > 0))];
   if (unique.length === 0) {
     return {};
   }
