@@ -1,11 +1,12 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
+import { useCachedPromise } from "@raycast/utils";
 import { useEffect, useMemo, useState } from "react";
 import type { UnlockKind, UnlockNode } from "./data/unlock-paths";
+import { DETAIL_HERO_WIDTH, withRaycastImageSize } from "./lib/images";
 import {
   filterUnlockNodes,
   listSearchableUnlockNodes,
   resolveUnlockPath,
-  unlockDataVersionDetail,
   unlockDataVersionLabel,
   unlockKindLabel,
   unlockListAccessory,
@@ -21,12 +22,16 @@ import {
   withToggledStep,
   type UnlockProgressMap,
 } from "./lib/unlock-progress";
+import { fetchWikiPageThumbnails, wikiThumbnailFor } from "./lib/wiki";
 
 type KindFilter = UnlockKind | "all";
 
 const KIND_FILTERS: { id: KindFilter; title: string }[] = [
   { id: "all", title: "All" },
   { id: "quest", title: "Quests" },
+  { id: "warframe", title: "Warframes" },
+  { id: "weapon", title: "Weapons" },
+  { id: "item", title: "Items" },
   { id: "mode", title: "Modes" },
   { id: "area", title: "Areas" },
   { id: "system", title: "Systems" },
@@ -44,11 +49,20 @@ function kindIcon(kind: UnlockKind): Icon {
       return Icon.Gear;
     case "gate":
       return Icon.Lock;
+    case "warframe":
+      return Icon.Person;
+    case "weapon":
+      return Icon.Hammer;
+    case "item":
+      return Icon.Box;
   }
 }
 
-function stepDetailMarkdown(node: UnlockNode, destinationId: string): string {
+function stepDetailMarkdown(node: UnlockNode, destinationId: string, imageUrl?: string): string {
   const lines: string[] = [`# ${node.name}`, ""];
+  if (imageUrl) {
+    lines.push(`![${node.name}](${withRaycastImageSize(imageUrl, { width: DETAIL_HERO_WIDTH })})`, "");
+  }
   lines.push(`**Type:** ${unlockKindLabel(node.kind)}`);
   if (typeof node.masteryRank === "number") {
     lines.push(`**Mastery Rank:** ${node.masteryRank}`);
@@ -65,8 +79,23 @@ function stepDetailMarkdown(node: UnlockNode, destinationId: string): string {
       lines.push(`- ${note}`);
     }
   }
-  lines.push("", `_Data as of ${unlockDataVersionDetail()}._`);
   return lines.join("\n");
+}
+
+function unlockStepImageUrl(
+  node: UnlockNode,
+  images: Record<string, string> | undefined,
+  repeatedImageUrls?: Set<string>,
+): string | undefined {
+  // Gates/junctions (and any other shared wiki art) stay on kind icons.
+  if (node.kind === "gate") {
+    return undefined;
+  }
+  const url = wikiThumbnailFor(images, node.wikiSlug, node.name);
+  if (!url || repeatedImageUrls?.has(url)) {
+    return undefined;
+  }
+  return url;
 }
 
 function UnlockPathChecklist({
@@ -86,6 +115,36 @@ function UnlockPathChecklist({
 
   const path = useMemo(() => resolveUnlockPath(node.id), [node.id]);
   const stepIds = useMemo(() => path.map((step) => step.id), [path]);
+  const wikiTitles = useMemo(
+    () =>
+      [
+        ...new Set(
+          path
+            .filter((step) => step.kind !== "gate")
+            .flatMap((step) => [step.wikiSlug, step.name].filter((value): value is string => Boolean(value))),
+        ),
+      ],
+    [path],
+  );
+  const { data: wikiImages, isLoading: isLoadingImages } = useCachedPromise(fetchWikiPageThumbnails, [wikiTitles], {
+    keepPreviousData: true,
+  });
+  const repeatedImageUrls = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const step of path) {
+      if (step.kind === "gate") {
+        continue;
+      }
+      const url = wikiThumbnailFor(wikiImages, step.wikiSlug, step.name);
+      if (!url) {
+        continue;
+      }
+      counts.set(url, (counts.get(url) ?? 0) + 1);
+    }
+    return new Set(
+      [...counts.entries()].filter(([, count]) => count > 1).map(([url]) => url),
+    );
+  }, [path, wikiImages]);
   const done = countCompletedSteps(progress, stepIds);
   const total = path.length;
   const wikiUrl = wikiUrlForUnlock(node);
@@ -106,45 +165,49 @@ function UnlockPathChecklist({
 
   return (
     <List
+      isLoading={isLoadingImages}
       isShowingDetail
       navigationTitle={`${node.name} · ${progressLabel(done, total)}`}
       searchBarPlaceholder="Filter path steps…"
     >
-      <List.Section title="Checklist" subtitle={`${progressLabel(done, total)} complete · ${unlockDataVersionLabel()}`}>
+      <List.Section title="Checklist" subtitle={`${progressLabel(done, total)} complete`}>
         {path.map((step, index) => {
           const complete = isUnlockStepComplete(progress, step.id);
           const stepWiki = wikiUrlForUnlock(step);
+          const imageUrl = unlockStepImageUrl(step, wikiImages, repeatedImageUrls);
+          const accessories: List.Item.Accessory[] = [];
+          if (complete) {
+            accessories.push({ icon: { source: Icon.CheckCircle, tintColor: Color.Green }, tooltip: "Completed" });
+          }
+          if (step.id === node.id) {
+            accessories.push({ tag: { value: "Goal", color: Color.Blue } });
+          } else if (typeof step.masteryRank === "number") {
+            accessories.push({ tag: { value: `MR ${step.masteryRank}` } });
+          }
+
           return (
             <List.Item
               key={step.id}
               id={step.id}
               title={`${index + 1}. ${step.name}`}
               subtitle={unlockKindLabel(step.kind)}
-              icon={
-                complete
-                  ? { source: Icon.CheckCircle, tintColor: Color.Green }
-                  : { source: Icon.Circle, tintColor: Color.SecondaryText }
-              }
-              accessories={
-                step.id === node.id
-                  ? [{ tag: { value: "Goal", color: Color.Blue } }]
-                  : typeof step.masteryRank === "number"
-                    ? [{ tag: { value: `MR ${step.masteryRank}` } }]
-                    : []
-              }
+              icon={imageUrl ?? kindIcon(step.kind)}
+              accessories={accessories}
               detail={
                 <List.Item.Detail
-                  markdown={stepDetailMarkdown(step, node.id)}
+                  markdown={stepDetailMarkdown(step, node.id, imageUrl)}
                   metadata={
                     <List.Item.Detail.Metadata>
+                      {imageUrl ? (
+                        <List.Item.Detail.Metadata.Label title="Image" icon={{ source: imageUrl }} text={step.name} />
+                      ) : null}
                       <List.Item.Detail.Metadata.Label title="Status" text={complete ? "Completed" : "Not done"} />
                       <List.Item.Detail.Metadata.Label title="Type" text={unlockKindLabel(step.kind)} />
                       {typeof step.masteryRank === "number" ? (
                         <List.Item.Detail.Metadata.Label title="Mastery Rank" text={`MR ${step.masteryRank}`} />
                       ) : null}
                       <List.Item.Detail.Metadata.Label title="Path progress" text={progressLabel(done, total)} />
-                      <List.Item.Detail.Metadata.Separator />
-                      <List.Item.Detail.Metadata.Label title="Game version" text={unlockDataVersionDetail()} />
+                      {stepWiki ? <List.Item.Detail.Metadata.Separator /> : null}
                       {stepWiki ? (
                         <List.Item.Detail.Metadata.Link title="Wiki" target={stepWiki} text="Open on Wiki" />
                       ) : null}
@@ -192,7 +255,7 @@ export default function Command() {
   return (
     <List
       isLoading={isLoading}
-      searchBarPlaceholder="Search quests, modes, areas, systems…"
+      searchBarPlaceholder="Search quests, warframes, weapons, items…"
       onSearchTextChange={setQuery}
       filtering={false}
       searchBarAccessory={

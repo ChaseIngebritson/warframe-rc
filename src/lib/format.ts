@@ -66,8 +66,8 @@ export function hasShopAvailability(item: { marketCost?: number; bpCost?: number
 function formatDrop(drop: ItemDrop): string {
   const chance =
     typeof drop.chance === "number" ? ` (${(drop.chance * (drop.chance <= 1 ? 100 : 1)).toFixed(2)}%)` : "";
-  const rarity = drop.rarity ? ` — ${drop.rarity}` : "";
-  return `- ${drop.location || "Unknown"}${chance}${rarity}`;
+  const rarity = drop.rarity ? ` · ${drop.rarity}` : "";
+  return `• ${drop.location || "Unknown"}${chance}${rarity}`;
 }
 
 export function invasionRewardLabel(invasion: Invasion, side: "attacker" | "defender"): string {
@@ -95,11 +95,11 @@ export function itemOverviewMarkdown(item: WarframeItem): string {
   }
 
   lines.push("", "## Overview");
-  if (item.category) lines.push(`- **Category:** ${item.category}`);
-  if (item.type) lines.push(`- **Type:** ${item.type}`);
-  if (typeof item.masteryReq === "number") lines.push(`- **Mastery Rank:** ${item.masteryReq}`);
-  if (typeof item.tradable === "boolean") lines.push(`- **Tradable:** ${item.tradable ? "Yes" : "No"}`);
-  if (typeof item.vaulted === "boolean") lines.push(`- **Vaulted:** ${item.vaulted ? "Yes" : "No"}`);
+  if (item.category) lines.push(`• **Category:** ${item.category}`);
+  if (item.type) lines.push(`• **Type:** ${item.type}`);
+  if (typeof item.masteryReq === "number") lines.push(`• **Mastery Rank:** ${item.masteryReq}`);
+  if (typeof item.tradable === "boolean") lines.push(`• **Tradable:** ${item.tradable ? "Yes" : "No"}`);
+  if (typeof item.vaulted === "boolean") lines.push(`• **Vaulted:** ${item.vaulted ? "Yes" : "No"}`);
 
   const hasFrameStats =
     typeof item.health === "number" ||
@@ -109,14 +109,14 @@ export function itemOverviewMarkdown(item: WarframeItem): string {
 
   if (hasFrameStats) {
     lines.push("", "## Stats");
-    if (typeof item.health === "number") lines.push(`- **Health:** ${item.health}`);
-    if (typeof item.shield === "number") lines.push(`- **Shield:** ${item.shield}`);
-    if (typeof item.armor === "number") lines.push(`- **Armor:** ${item.armor}`);
-    if (typeof item.power === "number") lines.push(`- **Energy:** ${item.power}`);
+    if (typeof item.health === "number") lines.push(`• **Health:** ${item.health}`);
+    if (typeof item.shield === "number") lines.push(`• **Shield:** ${item.shield}`);
+    if (typeof item.armor === "number") lines.push(`• **Armor:** ${item.armor}`);
+    if (typeof item.power === "number") lines.push(`• **Energy:** ${item.power}`);
   }
 
   if (typeof item.damage === "number") {
-    lines.push("", "## Damage", `- **Total:** ${item.damage}`);
+    lines.push("", "## Damage", `• **Total:** ${item.damage}`);
   }
 
   if (isRelicItem(item) && item.relicRewards?.length) {
@@ -124,8 +124,8 @@ export function itemOverviewMarkdown(item: WarframeItem): string {
   } else if (isRelicItem(item) && item.rewards?.length) {
     lines.push("", "## Rewards");
     for (const reward of item.rewards) {
-      const rarity = reward.rarity ? ` — ${reward.rarity}` : "";
-      lines.push(`- **${reward.item.name}**${rarity} (${formatPercent(reward.chance)})`);
+      const rarity = reward.rarity ? ` · ${reward.rarity}` : "";
+      lines.push(`• **${reward.item.name}**${rarity} (${formatPercent(reward.chance)})`);
     }
   }
 
@@ -136,7 +136,7 @@ export function itemOverviewMarkdown(item: WarframeItem): string {
       lines.push(formatDrop(drop));
     }
     if (dropLocations.length > 15) {
-      lines.push(`- _…and ${dropLocations.length - 15} more_`);
+      lines.push(`• _…and ${dropLocations.length - 15} more_`);
     }
   }
 
@@ -151,10 +151,10 @@ export function itemOverviewMarkdown(item: WarframeItem): string {
           lines.push(formatDrop(drop));
         }
         if (componentDrops.length > 8) {
-          lines.push(`- _…and ${componentDrops.length - 8} more_`);
+          lines.push(`• _…and ${componentDrops.length - 8} more_`);
         }
       } else {
-        lines.push("- _No drop locations listed_");
+        lines.push("• _No drop locations listed_");
       }
     }
     lines.push("", `_Press **Browse Components** for images and full drop lists._`);
@@ -180,7 +180,7 @@ export function componentMarkdown(component: ItemComponent): string {
       lines.push(formatDrop(drop));
     }
     if (componentDrops.length > 20) {
-      lines.push(`- _…and ${componentDrops.length - 20} more_`);
+      lines.push(`• _…and ${componentDrops.length - 20} more_`);
     }
   }
 

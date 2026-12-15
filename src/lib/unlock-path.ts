@@ -6,6 +6,9 @@ const KIND_LABEL: Record<UnlockKind, string> = {
   area: "Area",
   system: "System",
   gate: "Gate",
+  warframe: "Warframe",
+  weapon: "Weapon",
+  item: "Item",
 };
 
 const nodesById = new Map<string, UnlockNode>(UNLOCK_NODES.map((node) => [node.id, node]));
